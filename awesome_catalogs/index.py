@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from .activity import load_activity, save_activity
+from .classifier import extract_summary
 from .models import CATEGORY_TARGETS
 
 OUTPUT_FORMAT_SIGNALS: dict[str, list[str]] = {
@@ -37,6 +38,15 @@ TOPIC_KEYWORDS = [
 ]
 
 
+def _strip_frontmatter(text: str) -> str:
+    """Remove YAML frontmatter (between --- markers)."""
+    if text.startswith("---"):
+        parts = text.split("---", 2)
+        if len(parts) >= 3:
+            return parts[2]
+    return text
+
+
 def extract_keywords(text: str, max_count: int = 10) -> list[str]:
     """Extract topic keywords from text."""
     lower = text.lower()
@@ -61,47 +71,23 @@ def detect_output_formats(text: str) -> list[str]:
 
 
 def extract_description(text: str, max_len: int = 120) -> str:
-    """Extract first meaningful description paragraph from SKILL.md or README."""
-    content = text
-    if content.startswith("---"):
-        parts = content.split("---", 2)
-        if len(parts) >= 3:
-            content = parts[2]
-
-    content = re.sub(r"<!--.*?-->", "", content, flags=re.DOTALL)
-
-    lines = content.splitlines()
-    for line in lines:
-        stripped = line.strip()
-        if not stripped:
-            continue
-        if stripped.startswith("#"):
-            continue
-        if stripped.startswith("!["):
-            continue
-        if set(stripped) <= {"-", "=", "_"}:
-            continue
-        if re.match(r"^[a-zA-Z0-9._-]+\s*\|\s*", stripped):
-            continue
-        if re.match(r"^https?://", stripped):
-            continue
-        text_line = re.sub(r"<[^>]+>", "", stripped)
-        text_line = re.sub(r"\*\*(.*?)\*\*", r"\1", text_line)
-        text_line = re.sub(r"\*(.*?)\*", r"\1", text_line)
-        text_line = re.sub(r"`([^`]*)`", r"\1", text_line)
-        text_line = re.sub(r"\s+", " ", text_line).strip()
-        if len(text_line) < 12:
-            continue
-        return text_line[:max_len]
-    return ""
+    """Extract first meaningful description, delegating to classifier's summary logic."""
+    summary = extract_summary(text, fallback="")
+    if not summary:
+        return ""
+    # classifier extracts bold/HTML tags, we additionally strip italic and code
+    summary = re.sub(r"\*(.*?)\*", r"\1", summary)
+    summary = re.sub(r"`([^`]*)`", r"\1", summary)
+    summary = re.sub(r"\s+", " ", summary).strip()
+    return summary[:max_len]
 
 
-def read_item_file(item_dir: Path, item_type: str) -> str:
+def read_item_file(item_dir: Path) -> str:
     """Read the primary description file for an installed item."""
     skill_md = item_dir / "SKILL.md"
     if skill_md.exists():
         return skill_md.read_text(encoding="utf-8", errors="replace")
-    for name in ("README.md", "readme.md", "Readme.md"):
+    for name in ("README.md", "README.MD", "readme.md", "Readme.md"):
         readme = item_dir / name
         if readme.exists():
             return readme.read_text(encoding="utf-8", errors="replace")
@@ -117,14 +103,16 @@ def index_item(name: str, item_type: str) -> dict | None:
     if not item_dir.exists():
         return None
 
-    content = read_item_file(item_dir, item_type)
+    content = read_item_file(item_dir)
     if not content:
         return None
 
+    body = _strip_frontmatter(content)
+
     return {
-        "description": extract_description(content),
-        "keywords": extract_keywords(content),
-        "output_formats": detect_output_formats(content),
+        "description": extract_description(body),
+        "keywords": extract_keywords(body),
+        "output_formats": detect_output_formats(body),
     }
 
 
@@ -137,11 +125,18 @@ def run_index() -> str:
 
     updated = 0
     skipped = 0
+    errors = 0
     lines: list[str] = []
 
     for name, item in items.items():
         item_type = item.get("type", "skill")
-        fingerprint = index_item(name, item_type)
+        try:
+            fingerprint = index_item(name, item_type)
+        except Exception as exc:
+            lines.append(f"  error: {name} — {exc}")
+            errors += 1
+            continue
+
         if fingerprint:
             item["description"] = fingerprint["description"]
             item["keywords"] = fingerprint["keywords"]
@@ -154,5 +149,10 @@ def run_index() -> str:
             skipped += 1
 
     save_activity(data)
-    lines.insert(0, f"Indexed {updated} items, skipped {skipped}.")
+    parts = [f"Indexed {updated} items"]
+    if skipped:
+        parts.append(f"skipped {skipped}")
+    if errors:
+        parts.append(f"errors {errors}")
+    lines.insert(0, ".".join(parts) + ".")
     return "\n".join(lines)
