@@ -214,8 +214,18 @@ class ComputeOverlapTests(unittest.TestCase):
         self.assertEqual(result["total"], 0.0)
 
     def test_total_weights_sum_to_1(self) -> None:
-        weights = 0.40 + 0.25 + 0.20 + 0.15
-        self.assertEqual(weights, 1.0)
+        result = compute_overlap(
+            keywords_a=["a"],
+            keywords_b=["a"],
+            domain_a="D",
+            domain_b="D",
+            formats_a=["x"],
+            formats_b=["x"],
+            desc_a="a x",
+            desc_b="a x",
+        )
+        expected = 1.0 * 0.40 + 1.0 * 0.25 + 1.0 * 0.20 + 1.0 * 0.15
+        self.assertAlmostEqual(result["total"], expected)
 
 
 class OverlapLevelTests(unittest.TestCase):
