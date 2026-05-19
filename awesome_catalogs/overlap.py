@@ -1,5 +1,16 @@
 from __future__ import annotations
 
+import re
+
+
+def _strip_non_ascii(s: str) -> str:
+    """Remove non-ASCII characters (emoji, CJK, etc.) and trim whitespace.
+
+    Domain tags use emoji prefixes like "🎨 Design". This normalizes
+    them to plain ASCII "Design" for comparison.
+    """
+    return re.sub(r"[^\x00-\x7F]+", "", s).strip()
+
 
 def jaccard(set_a: set[str], set_b: set[str]) -> float:
     """Jaccard similarity between two sets. Returns 0.0-1.0."""
@@ -22,12 +33,7 @@ def domain_overlap(domain_a: str, domain_b: str) -> float:
     Domains are normalized by stripping emoji prefixes before comparison,
     so "🎨 Design" and "Design" match as same domain.
     """
-    # Normalize: strip emoji and whitespace from domain names
-    import re
-    def normalize(d: str) -> str:
-        # Remove emoji characters and trim
-        return re.sub(r'[^\x00-\x7F]+', '', d).strip()
-    return 1.0 if normalize(domain_a) == normalize(domain_b) else 0.0
+    return 1.0 if _strip_non_ascii(domain_a) == _strip_non_ascii(domain_b) else 0.0
 
 
 def format_overlap(fmts_a: list[str], fmts_b: list[str]) -> float:
