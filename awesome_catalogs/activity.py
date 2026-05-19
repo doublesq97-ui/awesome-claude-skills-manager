@@ -44,6 +44,21 @@ def record_install(name: str, repo: str, domain: str, item_type: str = "skill") 
     save_activity(data)
 
 
+def store_fingerprint(name: str, item_type: str) -> None:
+    """Extract and store fingerprint data for a newly installed item."""
+    from .index import index_item  # lazy import avoids circular dependency
+
+    fingerprint = index_item(name, item_type)
+    if not fingerprint:
+        return
+    data = load_activity()
+    if name in data.get("items", {}):
+        data["items"][name]["description"] = fingerprint["description"]
+        data["items"][name]["keywords"] = fingerprint["keywords"]
+        data["items"][name]["output_formats"] = fingerprint["output_formats"]
+        save_activity(data)
+
+
 def record_usage(name: str) -> dict | None:
     data = load_activity()
     now = datetime.now(timezone.utc).astimezone().isoformat()
