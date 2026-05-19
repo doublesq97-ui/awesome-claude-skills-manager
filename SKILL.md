@@ -19,6 +19,9 @@ awesome list [category]        # browse catalog
 awesome search <keyword>       # search across catalogs
 awesome import-stars <user>    # batch import GitHub Stars
 awesome cleanup                # scan zombie items (0-1 score), confirm then delete
+awesome evaluate <url>         # 7-dimension pre-install evaluation
+awesome index                  # scan installed items, backfill descriptions/keywords
+awesome overlap [url]          # detect functional overlap (with URL: compare; without: find pairs)
 ```
 
 ## Core Capabilities
@@ -29,6 +32,8 @@ awesome cleanup                # scan zombie items (0-1 score), confirm then del
 4. **Star import** — Batch-scan GitHub Stars, classify and recommend
 5. **Smart summary** — Extract a one-line description from each repo's README
 6. **Activity tracking** — Track install time, usage count, 5-point scoring, zombie detection
+7. **Pre-install evaluation** — 7-dimension repo evaluation with recommendation tiers
+8. **Overlap detection** — 4-layer weighted comparison (keyword, domain, format, scenario)
 7. **Natural language** — User can operate in plain language: drop a link, ask "what skills do I have?", etc.
 
 ## Classification Engine
@@ -99,3 +104,7 @@ Use `awesome cleanup` to scan for zombie items (score 0-1), confirm, then batch 
 | "搜索 <keyword>" / "search <keyword>" | `awesome search <keyword>` |
 | "我还有哪些 star 没装" | `awesome import-stars <user>` |
 | "清理僵尸 skill" / "cleanup" | `awesome cleanup` |
+| "幫我看看/評估這個適不適合裝" / "推薦嗎" / "你覺得我需要裝這個嗎" | `awesome evaluate <url>` |
+| "整理/掃描/更新已安裝" / "index" / "把之前裝的都過一下" | `awesome index` |
+| "這兩個是不是重複了" / "檢查重疊" | `awesome overlap <url>` |
+| "我裝了哪些重複的" / "find duplicates" | `awesome overlap` |
