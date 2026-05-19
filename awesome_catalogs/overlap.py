@@ -97,7 +97,6 @@ def find_overlapping_pairs(items: dict, min_score: float = 0.4) -> list[dict]:
     """Scan all items and return pairs with overlap >= min_score.
 
     Each item dict must have: name, domain, keywords, output_formats, description.
-    Only compares items in the same domain.
     """
     item_list = list(items.values())
     pairs = []
