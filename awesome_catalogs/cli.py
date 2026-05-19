@@ -9,8 +9,10 @@ from .activity import record_usage, run_cleanup
 from .catalog import find_duplicate_source, list_catalog, search_catalog
 from .classifier import classify_repo
 from .evaluate import run_evaluate
+from .index import run_index
 from .installer import install_source
 from .models import CATEGORY_LABELS, RepoInfo
+from .overlap import find_overlapping_pairs
 from .stars import run_stars_import
 
 
@@ -62,6 +64,34 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "evaluate":
             print(run_evaluate(args.url))
             return 0
+        if args.command == "index":
+            print(run_index())
+            return 0
+        if args.command == "overlap":
+            if args.url:
+                print(run_evaluate(args.url))
+            else:
+                from .activity import load_activity
+                from .overlap import overlap_level
+
+                data = load_activity()
+                items = data.get("items", {})
+                if not items:
+                    print("No items in activity.json.")
+                    return 0
+                pairs = find_overlapping_pairs(items, min_score=0.3)
+                if not pairs:
+                    print("No overlapping items found.")
+                    return 0
+                print(f"Found {len(pairs)} overlapping pairs:\n")
+                print("| Score | Level | Item A | Item B | Domain |")
+                print("|-------|-------|--------|--------|--------|")
+                for p in pairs:
+                    print(
+                        f"| {p['total']:.2f} | {overlap_level(p['total'])} "
+                        f"| {p['item_a']} | {p['item_b']} | {p['domain']} |"
+                    )
+            return 0
     except Exception as exc:
         print(f"awesome: error: {exc}", file=sys.stderr)
         return 1
@@ -102,6 +132,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     evaluate = sub.add_parser("evaluate", help="Evaluate a GitHub repo before installing.")
     evaluate.add_argument("url", help="GitHub repo URL to evaluate.")
+
+    index_cmd = sub.add_parser("index", help="Scan installed items and backfill fingerprint data.")
+
+    overlap_cmd = sub.add_parser("overlap", help="Detect functional overlap between tools.")
+    overlap_cmd.add_argument("url", nargs="?", help="GitHub URL to compare against installed items.")
 
     return parser
 
