@@ -8,7 +8,7 @@ from pathlib import Path
 from .catalog import update_catalog
 from .classifier import classify_repo
 from .models import RepoInfo
-from .activity import record_install
+from .activity import record_install, store_fingerprint
 
 
 def install_source(source: str, dry_run: bool = False, force: bool = False) -> RepoInfo:
@@ -20,6 +20,7 @@ def install_source(source: str, dry_run: bool = False, force: bool = False) -> R
         install_repo(info, force=force)
         update_catalog(info)
         record_install(info.name, info.source, info.domain, info.category)
+        store_fingerprint(info.name, info.category)
         return classify_repo(info.target_dir, source=source)
 
 
