@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 
 from .activity import calc_score, load_activity, score_bar
 from .catalog import find_duplicate_source
+from .index import detect_output_formats, extract_description, extract_keywords
+from .overlap import compute_overlap, overlap_level
 
 
 def get_token() -> str:
@@ -160,44 +162,72 @@ def eval_install_cost(readme: str) -> tuple[str, str]:
     return "🟢", "Low — simple setup"
 
 
-def eval_overlap(readme: str) -> tuple[str, str]:
+def eval_overlap(readme: str, name: str) -> tuple[str, str]:
+    from .classifier import assign_domain
+
     data = load_activity()
-    if not data.get("items"):
+    items = data.get("items", {})
+    if not items:
         return "🟢", "no existing tools to compare"
 
     readme_lower = readme.lower()
-    matches: list[str] = []
-    for name, item in data["items"].items():
-        item_repo = (item.get("repo") or "").lower()
-        item_domain = (item.get("domain") or "").lower()
-        combined = f"{name} {item_repo} {item_domain}".lower()
-        keywords = extract_keywords(readme_lower)
-        overlap_count = sum(1 for kw in keywords if kw in combined)
-        if overlap_count >= 2:
-            score = calc_score(item)
-            matches.append(f"{name} {score_bar(score)}")
+    keywords = extract_keywords(readme_lower)
+    domain = assign_domain(readme + "\n" + name)
+    formats = detect_output_formats(readme)
+    desc = extract_description(readme)
 
-    if not matches:
+    results: list[tuple[str, float]] = []
+    for item_name, item in items.items():
+        item_kw = item.get("keywords", [])
+        item_domain = item.get("domain", "")
+        item_fmts = item.get("output_formats", [])
+        item_desc = item.get("description", "")
+
+        if not item_kw and not item_fmts:
+            # Fallback for items without fingerprint: compare against name
+            kw_hits = sum(1 for kw in keywords if kw in item_name.lower())
+            if kw_hits == 0 and domain != item_domain:
+                continue
+            if kw_hits >= 3:
+                score = 0.5
+            elif kw_hits >= 1:
+                score = 0.25
+            else:
+                score = 0.15
+            results.append((item_name, score))
+            continue
+
+        result = compute_overlap(
+            keywords_a=keywords,
+            keywords_b=item_kw,
+            domain_a=domain,
+            domain_b=item_domain,
+            formats_a=formats,
+            formats_b=item_fmts,
+            desc_a=desc,
+            desc_b=item_desc,
+        )
+        if result["total"] > 0:
+            results.append((item_name, result["total"]))
+
+    if not results:
         return "🟢", "no overlap"
-    if len(matches) <= 2:
-        return "🟡", f"{len(matches)} related: {', '.join(matches[:3])}"
-    return "🔴", f"{len(matches)} related: {', '.join(matches[:3])}..."
 
+    results.sort(key=lambda x: x[1], reverse=True)
+    top = results[:3]
+    parts = [f"{n} ({overlap_level(s)})" for n, s in top]
 
-def extract_keywords(text: str) -> list[str]:
-    topic_words = [
-        "design", "logo", "banner", "color", "palette", "ui", "ux",
-        "slide", "ppt", "presentation", "brand", "style", "css",
-        "social", "redbook", "wechat", "twitter", "youtube", "video",
-        "n8n", "automation", "workflow", "agent", "claude", "codex",
-        "skill", "tool", "plugin", "mcp", "api", "cli",
-        "data", "scrap", "crawl", "analysis", "visualization",
-        "obsidian", "note", "wiki", "pkm", "knowledge",
-        "bazi", "astrology", "divination", "esoteric",
-        "tts", "audio", "music", "podcast", "image", "diffusion",
-        "prompt", "template", "engineering",
-    ]
-    return [w for w in topic_words if w in text]
+    max_score = top[0][1]
+    if max_score >= 0.6:
+        level = "🔴"
+    elif max_score >= 0.3:
+        level = "🟡"
+    else:
+        level = "🟢"
+
+    if len(results) > 3:
+        return level, f"{len(results)} related, top: {', '.join(parts)}..."
+    return level, f"{len(results)} related: {', '.join(parts)}"
 
 
 def eval_scenario(readme: str) -> tuple[str, str]:
@@ -265,7 +295,7 @@ def run_evaluate(url: str) -> str:
     health_level, health_text = eval_health(meta)
     stab_level, stab_text = eval_stability(releases, meta)
     cost_level, cost_text = eval_install_cost(readme)
-    overlap_level, overlap_text = eval_overlap(readme)
+    overlap_eval_level, overlap_text = eval_overlap(readme, name)
     scenario_level, scenario_text = eval_scenario(readme)
 
     lines.append("| 维度 | 评估 |")
@@ -275,13 +305,13 @@ def run_evaluate(url: str) -> str:
     lines.append(f"| 社区健康 | {health_level} {health_text} |")
     lines.append(f"| 版本稳定性 | {stab_level} {stab_text} |")
     lines.append(f"| 安装成本 | {cost_level} {cost_text} |")
-    lines.append(f"| 重叠度 | {overlap_level} {overlap_text} |")
+    lines.append(f"| 重叠度 | {overlap_eval_level} {overlap_text} |")
     lines.append(f"| 场景匹配 | {scenario_level} {scenario_text} |")
     lines.append("")
 
     # Overall recommendation
-    reds = sum(1 for l in [pop_level, act_level, health_level, stab_level, cost_level, overlap_level, scenario_level] if l == "🔴")
-    yellows = sum(1 for l in [pop_level, act_level, health_level, stab_level, cost_level, overlap_level, scenario_level] if l == "🟡")
+    reds = sum(1 for l in [pop_level, act_level, health_level, stab_level, cost_level, overlap_eval_level, scenario_level] if l == "🔴")
+    yellows = sum(1 for l in [pop_level, act_level, health_level, stab_level, cost_level, overlap_eval_level, scenario_level] if l == "🟡")
 
     if reds >= 3:
         verdict = "🔴 不建议 — 多项指标不理想，建议观望或寻找替代品"
