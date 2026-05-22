@@ -2,7 +2,7 @@
 
 > Paste a GitHub link — auto-classify, extract a summary, install it, and update your catalog.
 
-![version](https://img.shields.io/badge/version-v1.4.0-green)
+![version](https://img.shields.io/badge/version-v1.6.0-green)
 ![categories](https://img.shields.io/badge/categories-5-blue)
 ![status](https://img.shields.io/badge/status-minimal%20stable-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-blue)
@@ -23,8 +23,12 @@
 - 🧹 扫描僵尸项目（从未使用 / 长期闲置），一键清理
 - 🔎 提供目录查看和搜索能力
 - 🌟 批量导入 GitHub Stars，按领域分组推荐
+- 🔬 **装前 7 维评估**：热度 / 活跃度 / 社区健康 / 版本稳定性 / 安装成本 / 重叠度 / 场景匹配
+- 🔄 **重叠检测**：4 层加权语义对比，自动发现功能重复的工具
+- 🚫 **反推荐**：评估不通过时自动列出已有替代品
+- 💡 **智能推荐**：交叉对比使用习惯 × 目录，推荐被遗忘的工具
 
-v1.3.0 在 v1.2.0 的「能识别、能安装、能记录、能找回」基础上，加入了 **使用追踪** 和 **僵尸清理**，让工具箱不再只进不出。
+v1.6.0 已实现「能识别、能安装、能追踪、能评估、能推荐」的完整闭环。
 
 ## 🚀 快速开始
 
@@ -90,29 +94,50 @@ awesome install https://github.com/owner/repo
 - 🧹 僵尸扫描：`awesome cleanup` 列出所有 score ≤1 的项目
 - 🗑️ 批量清理：`awesome cleanup --force` 确认后删除 + 同步更新 catalog + activity.json
 
-### v1.4.0（装前评估）🆕
+### v1.4.0（装前评估）
 
 - 🔬 7 维评估：热度、活跃度、社区健康、版本稳定性、安装成本、重叠度、场景匹配
 - 🔗 实时 GitHub API：拉取 stars、forks、最近 push、open issues、release 版本
 - 🔄 交叉对比：结合 `activity.json` 分析重叠度和使用场景匹配
 - 💡 三级建议：🟢 推荐安装 / 🟡 观望 / 🔴 不建议
 
+### v1.5.0（重叠检测 + 索引）
+
+- 🔄 **4 层加权重叠引擎**：关键词 (40%) + 领域 (25%) + 输出格式 (20%) + 场景 (15%)
+- 🔍 `awesome overlap`：对比新工具 vs 已安装工具，发现功能重复
+- 📊 `awesome overlap`（无参数）：扫描所有已安装工具，找出重叠对
+- 📝 `awesome index`：扫描已安装工具，自动回填描述/关键词/输出格式
+
+### v1.6.0（反推荐 + 智能推荐）🆕
+
+- 🚫 **反推荐**：`evaluate` 判定不通过时，自动列出已有替代品（含重叠度 + 使用率）
+- 💡 **智能推荐**：`awesome recommend` — 分析使用模式，找出高频域中从未用过的工具
+- 🧩 反推荐在 `evaluate` 中自动触发，无需额外命令
+- 🎯 `--days` / `--domain` 参数支持灵活过滤
+
 ### 当前命令状态
 
 | 命令 | 状态 | 说明 |
 |---|---|---|
-| `awesome --version` | ✅ 已实现 | 显示当前版本号 (v1.3.0) |
-| `awesome install <url-or-path>` | ✅ 已实现 | 贴链接或本地路径 → 自动分类 → 安装 → 更新 catalog → 写入 activity.json |
-| `awesome install <url-or-path> --dry-run` | ✅ 已实现 | 只预览分类和目标目录，不复制文件 |
-| `awesome install <url-or-path> --force` | ✅ 已实现 | 目标已存在时强制覆盖安装 |
-| `awesome classify <local-path>` | ✅ 已实现 | 只分析本地 repo，不安装 |
-| `awesome list [category]` | ✅ 已实现 | 查看总目录或某个分类目录 |
-| `awesome search <keyword>` | ✅ 已实现 | 跨 catalog 搜索关键词 |
-| `awesome import-stars <username>` | ✅ 已实现 | 批量导入 GitHub Stars，按领域分组，自动推荐/已安装/跳过分类 |
-| `awesome cleanup` | ✅ 已实现 | 扫描僵尸项目（score ≤1），列出清单 |
-| `awesome cleanup --force` | ✅ 已实现 | 确认后批量删除 + 同步清理 catalog 和 activity.json |
-| `awesome record-usage <name>` | ✅ 已实现 | 手动记录一次使用（通常由 Claude Code 自动调用） |
-| `awesome evaluate <url>` | ✅ 已实现 | 装前 7 维评估：热度/活跃度/健康/稳定性/安装成本/重叠度/场景匹配 |
+| `awesome --version` | ✅ | 显示当前版本号 (v1.6.0) |
+| `awesome install <url>` | ✅ | 贴链接 → 分类 → 安装 → 更新 catalog |
+| `awesome install <url> --dry-run` | ✅ | 只预览，不写入 |
+| `awesome install <url> --force` | ✅ | 强制覆盖安装 |
+| `awesome classify <path>` | ✅ | 只分析本地 repo |
+| `awesome list [category]` | ✅ | 查看总目录或分类目录 |
+| `awesome search <keyword>` | ✅ | 跨 catalog 搜索 |
+| `awesome import-stars <user>` | ✅ | 批量导入 GitHub Stars |
+| `awesome cleanup` | ✅ | 扫描僵尸项目（score ≤1） |
+| `awesome cleanup --force` | ✅ | 确认后批量删除 |
+| `awesome record-usage <name>` | ✅ | 记录一次使用 |
+| `awesome evaluate <url>` | ✅ | 7 维评估 + 自动反推荐 |
+| `awesome index` | ✅ | 扫描已安装，回填指纹数据 |
+| `awesome overlap` | ✅ | 发现已安装的重叠对 |
+| `awesome overlap <url>` | ✅ | 比较新工具 vs 已安装 |
+| `awesome recommend` | ✅ | 智能推荐（高频域 × 未使用） |
+| `awesome recommend --days 30` | ✅ | 自定义时间窗口 |
+| `awesome recommend --domain Design` | ✅ | 按域筛选 |
+| `awesome anti-recommend <url>` | ✅ | 评估 + 替代方案 |
 
 ## 🧭 命令速查
 
@@ -120,10 +145,6 @@ awesome install https://github.com/owner/repo
 # 安装
 awesome install https://github.com/owner/repo
 awesome install https://github.com/owner/repo --dry-run
-awesome install https://github.com/owner/repo --force
-
-# 分析
-awesome classify /path/to/local/repo
 
 # 浏览
 awesome list
@@ -132,30 +153,18 @@ awesome search agent
 
 # Stars
 awesome import-stars <username>
-awesome import-stars <username> --limit 50
-awesome import-stars <username> --show-skipped
 
-# 使用追踪 (v1.3.0)
+# 使用追踪
 awesome cleanup
 awesome cleanup --force
-awesome record-usage <name>
-```
 
-| 命令 | 说明 |
-|---|---|
-| `awesome install <url-or-path>` | 分类、安装并更新 catalog |
-| `awesome install <url-or-path> --dry-run` | 只预览判断结果，不写入 |
-| `awesome install <url-or-path> --force` | 覆盖已有安装目标 |
-| `awesome classify <local-path>` | 只分类本地 repo |
-| `awesome list [category]` | 查看总目录或某个分类目录 |
-| `awesome import-stars <username>` | 批量导入 GitHub Stars |
-| `awesome import-stars <username> --show-skipped` | 查看被跳过的 star 及原因 |
-| `awesome import-stars <username> --limit 50` | 限制处理数量 |
-| `awesome search <keyword>` | 跨 catalog 搜索关键词 |
-| `awesome cleanup` | 扫描僵尸项目（score ≤1），预览清单 |
-| `awesome cleanup --force` | 确认后批量删除僵尸项目 |
-| `awesome record-usage <name>` | 记录一次使用（+1 次数，更新最后使用时间） |
-| `awesome evaluate <url>` | 装前 7 维评估，输出评估表格和建议 |
+# 评估 & 推荐 (v1.4–v1.6)
+awesome evaluate https://github.com/owner/repo
+awesome overlap
+awesome recommend
+awesome recommend --days 30 --domain Design
+awesome anti-recommend https://github.com/owner/repo
+```
 
 ## 🎬 示例
 
@@ -310,26 +319,26 @@ python3 -m unittest discover -s tests
 
 ### 已完成
 
-| Phase | 内容 | 状态 |
+| Phase | 内容 | 版本 |
 |-------|------|------|
-| 核心闭环 | 分类、安装、catalog、搜索、Stars 导入 | ✅ v1.2.0 |
-| 使用追踪 | activity.json、5 分制评分、僵尸扫描清理 | ✅ v1.3.0 |
-| 装前评估 | GitHub API 拉取 stars/活跃度/版本 → 7 维评估 | ✅ v1.4.0 |
+| 核心闭环 | 分类、安装、catalog、搜索、Stars 导入 | v1.2.0 |
+| 使用追踪 | activity.json、5 分制评分、僵尸扫描清理 | v1.3.0 |
+| 装前评估 | 7 维评估 + GitHub API + 交叉对比 | v1.4.0 |
+| 重叠检测 | 4 层加权重叠引擎 + pairwise 扫描 | v1.5.0 |
+| 反推荐 + 智能推荐 | 评估自动反推荐 + 使用模式推荐 | v1.6.0 |
 
 ### 待规划
 
-| Phase | 内容 | 依赖 |
-|-------|------|------|
-| 重叠检测 | 新工具 vs 已安装工具功能语义对比 → 重合度报告 | Phase 1 |
-| 反推荐 + 智能推荐 | "你已有 3 个设计类 skill 且均未使用，确定要装第 4 个？" | Phase 2 |
-| 定期健康检查 | 30 天未清理提醒 / 90 天僵尸预警 / 死链检测 | Phase 3 |
+| Phase | 内容 |
+|-------|------|
+| 定期健康检查 | 30 天未清理提醒 / 90 天僵尸预警 / 死链检测 |
 
 ```
 Phase 0: 使用追踪         [██████████] ✅ v1.3.0
 Phase 1: 装前评估         [██████████] ✅ v1.4.0
-Phase 2: 重叠检测         [██████░░░░] 下一期
-Phase 3: 反推荐+智能推荐  [████░░░░░░] 依赖 Phase 2
-Phase 4: 定期健康检查     [██░░░░░░░░] 锦上添花
+Phase 2: 重叠检测         [██████████] ✅ v1.5.0
+Phase 3: 反推荐+智能推荐  [██████████] ✅ v1.6.0
+Phase 4: 定期健康检查     [██░░░░░░░░] 下一期
 ```
 
 ---
