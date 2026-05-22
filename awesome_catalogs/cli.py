@@ -8,9 +8,11 @@ from . import __version__
 from .activity import record_usage, run_cleanup
 from .catalog import find_duplicate_source, list_catalog, search_catalog
 from .classifier import classify_repo
+from .anti_recommend import run_anti_recommend
 from .evaluate import run_evaluate
 from .index import run_index
 from .installer import install_source
+from .recommend import run_recommend
 from .models import CATEGORY_LABELS, RepoInfo
 from .overlap import find_overlapping_pairs
 from .stars import run_stars_import
@@ -54,6 +56,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "cleanup":
             print(run_cleanup(force=args.force))
             return 0
+        if args.command == "recommend":
+            print(run_recommend(recent_days=args.days, domain_filter=args.domain))
+            return 0
         if args.command == "record-usage":
             result = record_usage(args.name)
             if result:
@@ -62,14 +67,19 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"awesome: note: '{args.name}' not found in activity.json")
             return 0
         if args.command == "evaluate":
-            print(run_evaluate(args.url))
+            text, _ = run_evaluate(args.url, with_anti_recommend=True)
+            print(text)
+            return 0
+        if args.command == "anti-recommend":
+            print(run_anti_recommend(args.url))
             return 0
         if args.command == "index":
             print(run_index())
             return 0
         if args.command == "overlap":
             if args.url:
-                print(run_evaluate(args.url))
+                text, _ = run_evaluate(args.url, with_anti_recommend=False)
+                print(text)
             else:
                 from .activity import load_activity
                 from .overlap import overlap_level
@@ -132,6 +142,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     evaluate = sub.add_parser("evaluate", help="Evaluate a GitHub repo before installing.")
     evaluate.add_argument("url", help="GitHub repo URL to evaluate.")
+
+    anti_rec = sub.add_parser("anti-recommend", help="Full evaluation with anti-recommendation alternatives.")
+    anti_rec.add_argument("url", help="GitHub repo URL to evaluate.")
+
+    recommend_cmd = sub.add_parser("recommend", help="Smart recommendations based on usage patterns.")
+    recommend_cmd.add_argument("--days", type=int, default=7, help="Lookback window in days (default: 7).")
+    recommend_cmd.add_argument("--domain", type=str, help="Filter recommendations to a specific domain.")
 
     index_cmd = sub.add_parser("index", help="Scan installed items and backfill fingerprint data.")
 

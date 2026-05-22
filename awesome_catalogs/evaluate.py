@@ -162,13 +162,16 @@ def eval_install_cost(readme: str) -> tuple[str, str]:
     return "🟢", "Low — simple setup"
 
 
-def eval_overlap(readme: str, name: str) -> tuple[str, str]:
+def _compute_all_overlaps(readme: str, name: str, items: dict) -> list[tuple[str, float]]:
+    """Compute overlap scores for a new repo against all installed items.
+
+    Returns list of (item_name, score) tuples sorted by score descending.
+    This is extracted from eval_overlap so anti_recommend can reuse it.
+    """
     from .classifier import assign_domain
 
-    data = load_activity()
-    items = data.get("items", {})
     if not items:
-        return "🟢", "no existing tools to compare"
+        return []
 
     readme_lower = readme.lower()
     keywords = extract_keywords(readme_lower)
@@ -184,7 +187,6 @@ def eval_overlap(readme: str, name: str) -> tuple[str, str]:
         item_desc = item.get("description", "")
 
         if not item_kw and not item_fmts:
-            # Fallback for items without fingerprint: compare against name
             kw_hits = sum(1 for kw in keywords if kw in item_name.lower())
             if kw_hits == 0 and domain != item_domain:
                 continue
@@ -210,10 +212,21 @@ def eval_overlap(readme: str, name: str) -> tuple[str, str]:
         if result["total"] > 0:
             results.append((item_name, result["total"]))
 
+    results.sort(key=lambda x: x[1], reverse=True)
+    return results
+
+
+def eval_overlap(readme: str, name: str) -> tuple[str, str]:
+    data = load_activity()
+    items = data.get("items", {})
+    if not items:
+        return "🟢", "no existing tools to compare"
+
+    results = _compute_all_overlaps(readme, name, items)
+
     if not results:
         return "🟢", "no overlap"
 
-    results.sort(key=lambda x: x[1], reverse=True)
     top = results[:3]
     parts = [f"{n} ({overlap_level(s)})" for n, s in top]
 
@@ -271,12 +284,52 @@ def eval_scenario(readme: str) -> tuple[str, str]:
 EMOJI = {"🟢": "green", "🟡": "yellow", "🔴": "red"}
 
 
-def run_evaluate(url: str) -> str:
+def _format_anti_recommend(name: str, items: dict, overlap_results: list[tuple[str, float]]) -> str:
+    """Build anti-recommendation alternatives section from overlap results."""
+    from .anti_recommend import get_detailed_overlaps  # lazy to avoid circular import
+
+    if not overlap_results:
+        return ""
+
+    detailed = get_detailed_overlaps(items, overlap_results)
+    if not detailed:
+        return ""
+
+    lines = ["", "---", "", f"### ❌ 不建议现在安装 {name}", ""]
+    lines.append("你已有的工具已经覆盖了类似功能：")
+    lines.append("")
+
+    for d in detailed:
+        usage_icon = "▰" if d.get("usage_score", 0) >= 2 else "▱"
+        lines.append(
+            f"- {usage_icon} **{d['name']}** — {d.get('description', '无描述')} "
+            f"({d.get('overlap_level', 'partial overlap')} | {d.get('usage_bar', '░░░░░')})"
+        )
+
+    lines.append("")
+    lines.append("*先试试这些已有的工具，可能已经满足你的需求。*")
+    return "\n".join(lines)
+
+
+def _build_verdict(levels: list[str]) -> tuple[str, str]:
+    """Build verdict string and tier from level list."""
+    reds = sum(1 for l in levels if l == "🔴")
+    yellows = sum(1 for l in levels if l == "🟡")
+
+    if reds >= 3:
+        return "reject", "🔴 不建议 — 多项指标不理想，建议观望或寻找替代品"
+    elif reds >= 1 or yellows >= 3:
+        return "caution", "🟡 观望 — 部分指标需要关注，等条件改善或有明确需求时再装"
+    else:
+        return "recommend", "🟢 推荐安装 — 各项指标健康，可以放心装"
+
+
+def run_evaluate(url: str, with_anti_recommend: bool = True) -> tuple[str, dict]:
     owner, repo = parse_github_url(url)
 
     dupe = find_duplicate_source(url)
     if dupe:
-        return f"Already in catalog as '{dupe}'. Use `awesome list` to view."
+        return f"Already in catalog as '{dupe}'. Use `awesome list` to view.", {}
 
     meta = fetch_repo_meta(owner, repo)
     releases = fetch_releases(owner, repo)
@@ -298,6 +351,8 @@ def run_evaluate(url: str) -> str:
     overlap_eval_level, overlap_text = eval_overlap(readme, name)
     scenario_level, scenario_text = eval_scenario(readme)
 
+    all_levels = [pop_level, act_level, health_level, stab_level, cost_level, overlap_eval_level, scenario_level]
+
     lines.append("| 维度 | 评估 |")
     lines.append("|------|------|")
     lines.append(f"| 热度 | {pop_level} {pop_text} |")
@@ -309,16 +364,25 @@ def run_evaluate(url: str) -> str:
     lines.append(f"| 场景匹配 | {scenario_level} {scenario_text} |")
     lines.append("")
 
-    # Overall recommendation
-    reds = sum(1 for l in [pop_level, act_level, health_level, stab_level, cost_level, overlap_eval_level, scenario_level] if l == "🔴")
-    yellows = sum(1 for l in [pop_level, act_level, health_level, stab_level, cost_level, overlap_eval_level, scenario_level] if l == "🟡")
-
-    if reds >= 3:
-        verdict = "🔴 不建议 — 多项指标不理想，建议观望或寻找替代品"
-    elif reds >= 1 or yellows >= 3:
-        verdict = "🟡 观望 — 部分指标需要关注，等条件改善或有明确需求时再装"
-    else:
-        verdict = "🟢 推荐安装 — 各项指标健康，可以放心装"
-
+    tier, verdict = _build_verdict(all_levels)
     lines.append(f"**建议：** {verdict}")
-    return "\n".join(lines)
+
+    # --- Anti-recommendation integration ---
+    struct = {
+        "verdict": tier,
+        "name": name,
+        "reds": sum(1 for l in all_levels if l == "🔴"),
+        "yellows": sum(1 for l in all_levels if l == "🟡"),
+    }
+
+    if with_anti_recommend and tier != "recommend":
+        items = load_activity().get("items", {})
+        if items:
+            overlap_results = _compute_all_overlaps(readme, name, items)
+            struct["overlap_results"] = overlap_results
+            if overlap_results:
+                anti_section = _format_anti_recommend(name, items, overlap_results)
+                if anti_section:
+                    lines.append(anti_section)
+
+    return "\n".join(lines), struct
