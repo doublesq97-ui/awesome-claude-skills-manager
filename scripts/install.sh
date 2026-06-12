@@ -14,6 +14,7 @@ EOF
 
 chmod +x "${WRAPPER}"
 
-echo "awesome-catalogs v1.1 installed"
+echo "awesome-catalogs installed"
 echo "CLI: ${WRAPPER}"
 echo "Try: awesome --help"
+echo "Skill audit: awesome audit-skills"

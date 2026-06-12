@@ -1,8 +1,8 @@
 # 🛠️ awesome-catalogs
 
-> Paste a GitHub link — auto-classify, extract a summary, install it, and update your catalog.
+> Paste a GitHub link — auto-classify, extract a summary, install it, and update your catalog. Works as a CLI and as a Claude Code / Codex skill.
 
-![version](https://img.shields.io/badge/version-v1.6.0-green)
+![version](https://img.shields.io/badge/version-v1.7.0-green)
 ![categories](https://img.shields.io/badge/categories-5-blue)
 ![status](https://img.shields.io/badge/status-minimal%20stable-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-blue)
@@ -11,7 +11,7 @@
 
 ## ✨ 这是什么？
 
-`awesome-catalogs` 是一个 GitHub 资源整理器。
+`awesome-catalogs` 是一个 GitHub 资源整理器，也可以作为 Claude Code / Codex 的本机技能资产管理器。
 
 你给它一个 GitHub 链接或本地 repo 路径，它会：
 
@@ -27,8 +27,9 @@
 - 🔄 **重叠检测**：4 层加权语义对比，自动发现功能重复的工具
 - 🚫 **反推荐**：评估不通过时自动列出已有替代品
 - 💡 **智能推荐**：交叉对比使用习惯 × 目录，推荐被遗忘的工具
+- 🧭 **本机技能审计**：扫描 Claude / Codex / Hermes / Marvis / WorkBuddy skills，生成保留、迁移、合并、归档建议
 
-v1.6.0 已实现「能识别、能安装、能追踪、能评估、能推荐」的完整闭环。
+v1.7.0 已实现「能识别、能安装、能追踪、能评估、能推荐、能审计本机多 agent skills」的完整闭环。
 
 ## 🚀 快速开始
 
@@ -45,6 +46,44 @@ pip install .
 ```bash
 awesome --help
 ```
+
+### 作为 Claude Code Skill 使用
+
+把本 repo 放到 Claude skills 目录，或用你自己的 skill 安装方式安装：
+
+```bash
+mkdir -p ~/.claude/skills
+cp -R /path/to/awesome-catalogs ~/.claude/skills/awesome-catalogs
+```
+
+Claude Code 中可以直接说：
+
+- “评估这个 GitHub repo 要不要安装”
+- “扫描我的 skills”
+- “找出重复的 skills”
+- “清理长期没用的 skill”
+
+### 作为 Codex Skill 使用
+
+把轻量入口放到 Codex skills 目录：
+
+```bash
+mkdir -p ~/.codex/skills/awesome-catalogs
+cp /path/to/awesome-catalogs/SKILL.md ~/.codex/skills/awesome-catalogs/SKILL.md
+```
+
+如果你希望 Codex 使用本地源码版 CLI，建议在 skill 中调用：
+
+```bash
+PYTHONPATH=/path/to/awesome-catalogs python3 -m awesome_catalogs <command>
+```
+
+Codex 中适合触发它的请求：
+
+- “整理本机 skills”
+- “评估哪些 skill 该迁移到 Codex”
+- “看看 Claude/Hermes/Marvis 里哪些技能重复”
+- “把 awesome catalog 更新一下”
 
 ### 第一次试运行
 
@@ -138,6 +177,8 @@ awesome install https://github.com/owner/repo
 | `awesome recommend --days 30` | ✅ | 自定义时间窗口 |
 | `awesome recommend --domain Design` | ✅ | 按域筛选 |
 | `awesome anti-recommend <url>` | ✅ | 评估 + 替代方案 |
+| `awesome audit-skills` | ✅ | 扫描 Claude/Codex/Hermes/Marvis/WorkBuddy skills，生成合并报告 |
+| `awesome audit-skills --no-write` | ✅ | 只预览审计结果，不写报告 |
 
 ## 🧭 命令速查
 
@@ -164,6 +205,9 @@ awesome overlap
 awesome recommend
 awesome recommend --days 30 --domain Design
 awesome anti-recommend https://github.com/owner/repo
+
+# 本机 skills 审计
+awesome audit-skills
 ```
 
 ## 🎬 示例
@@ -246,10 +290,10 @@ awesome evaluate https://github.com/n8n-io/n8n
 
 | 判断信号 | 分类 | 安装目标 |
 |---|---|---|
-| 根目录有 `SKILL.md` | `skill` | `~/.claude/skills/<name>/` |
-| 有 MCP 或 Claude/Codex plugin 配置文件 | `plugin` | `~/.claude/plugins/<name>/` |
-| 单文件 `.sh`、`.py`、`.js`、`.rb` 脚本仓库 | `script` | `~/.claude/scripts/<name>/` |
-| 有 `bin/`、`cmd/`、`main.go`、`cli.py` 或 package `bin` | `tool` | `~/.claude/tools/<name>/` |
+| 根目录有 `SKILL.md` | `skill` | 默认 `~/.claude/skills/<name>/`，Codex 入口可放 `~/.codex/skills/<name>/` |
+| 有 MCP 或 Claude/Codex plugin 配置文件 | `plugin` | 默认 `~/.claude/plugins/<name>/` |
+| 单文件 `.sh`、`.py`、`.js`、`.rb` 脚本仓库 | `script` | 默认 `~/.claude/scripts/<name>/` |
+| 有 `bin/`、`cmd/`、`main.go`、`cli.py` 或 package `bin` | `tool` | 默认 `~/.claude/tools/<name>/` |
 | 其他完整应用或独立项目 | `software` | `~/claude-projects/<name>/` |
 
 > 优先相信结构化信号。README 里普通提到 "plugin" 或 "MCP" 不会直接触发 plugin 分类，避免把说明文档误判成插件。
@@ -272,6 +316,35 @@ awesome evaluate https://github.com/n8n-io/n8n
 - 想查看某一类：`awesome list skills`
 - 想找回某个资源：`awesome search <keyword>`
 - 想清理僵尸：`awesome cleanup`
+- 想审计本机多 agent skills：`awesome audit-skills`
+
+## 🧭 本机 Skills 审计
+
+`awesome audit-skills` 会扫描以下默认位置：
+
+| 来源 | 默认路径 |
+|---|---|
+| Codex | `~/.codex/skills` |
+| Claude | `~/.claude/skills` |
+| Hermes | `~/.hermes/skills` |
+| WorkBuddy | `~/.workbuddy/skills` |
+| Marvis | `~/Library/Application Support/com.tencent.mac.marvis` |
+
+输出：
+
+```text
+~/.claude/awesome-catalogs/SKILL_AUDIT.md
+~/.claude/awesome-catalogs/SKILL_AUDIT_ZH.md
+~/.claude/awesome-catalogs/skill_audit.json
+```
+
+审计报告会标记：
+
+- `keep`：保留
+- `port-to-codex`：适合迁移到 Codex
+- `merge`：功能重叠，建议合并
+- `review`：人工复核
+- `archive`：归档/删除候选
 
 ## 📊 使用追踪与评分 (v1.3.0)
 
@@ -326,11 +399,13 @@ python3 -m unittest discover -s tests
 | 装前评估 | 7 维评估 + GitHub API + 交叉对比 | v1.4.0 |
 | 重叠检测 | 4 层加权重叠引擎 + pairwise 扫描 | v1.5.0 |
 | 反推荐 + 智能推荐 | 评估自动反推荐 + 使用模式推荐 | v1.6.0 |
+| 多 agent skills 审计 | Claude/Codex/Hermes/Marvis/WorkBuddy 扫描与合并建议 | v1.7.0 |
 
 ### 待规划
 
 | Phase | 内容 |
 |-------|------|
+| Codex 安装目标 | 将 `install` 目标扩展为可选择 `~/.codex/skills` |
 | 定期健康检查 | 30 天未清理提醒 / 90 天僵尸预警 / 死链检测 |
 
 ```
@@ -338,7 +413,9 @@ Phase 0: 使用追踪         [██████████] ✅ v1.3.0
 Phase 1: 装前评估         [██████████] ✅ v1.4.0
 Phase 2: 重叠检测         [██████████] ✅ v1.5.0
 Phase 3: 反推荐+智能推荐  [██████████] ✅ v1.6.0
-Phase 4: 定期健康检查     [██░░░░░░░░] 下一期
+Phase 4: 多 agent 审计     [██████████] ✅ v1.7.0
+Phase 5: Codex 安装目标    [██░░░░░░░░] 下一期
+Phase 6: 定期健康检查      [██░░░░░░░░] 待规划
 ```
 
 ---

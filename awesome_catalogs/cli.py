@@ -15,6 +15,7 @@ from .installer import install_source
 from .recommend import run_recommend
 from .models import CATEGORY_LABELS, RepoInfo
 from .overlap import find_overlapping_pairs
+from .skill_audit import run_skill_audit
 from .stars import run_stars_import
 
 
@@ -102,6 +103,9 @@ def main(argv: list[str] | None = None) -> int:
                         f"| {p['item_a']} | {p['item_b']} | {p['domain']} |"
                     )
             return 0
+        if args.command == "audit-skills":
+            print(run_skill_audit(write=not args.no_write))
+            return 0
     except Exception as exc:
         print(f"awesome: error: {exc}", file=sys.stderr)
         return 1
@@ -154,6 +158,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     overlap_cmd = sub.add_parser("overlap", help="Detect functional overlap between tools.")
     overlap_cmd.add_argument("url", nargs="?", help="GitHub URL to compare against installed items.")
+
+    audit_cmd = sub.add_parser("audit-skills", help="Audit local Claude/Codex/Hermes/Marvis/WorkBuddy skills and suggest consolidation.")
+    audit_cmd.add_argument("--no-write", action="store_true", help="Run the audit without writing report files.")
 
     return parser
 

@@ -1,16 +1,19 @@
 from __future__ import annotations
 
 import unittest
+from datetime import datetime, timedelta, timezone
 
 from awesome_catalogs.recommend import analyze_usage_patterns
 
 
 class AnalyzeUsagePatternsTests(unittest.TestCase):
     def setUp(self):
+        recent = datetime.now(timezone.utc).astimezone() - timedelta(days=2)
+        very_recent = datetime.now(timezone.utc).astimezone() - timedelta(days=1)
         self.items = {
             "redbook": {
                 "name": "redbook", "domain": "Social Media",
-                "last_used_at": "2026-05-20T00:00:00+08:00", "times_used": 5,
+                "last_used_at": very_recent.isoformat(), "times_used": 5,
                 "description": "Xiaohongshu social media tool", "type": "skill",
             },
             "redbook-creator": {
@@ -20,7 +23,7 @@ class AnalyzeUsagePatternsTests(unittest.TestCase):
             },
             "design": {
                 "name": "design", "domain": "Design",
-                "last_used_at": "2026-05-18T00:00:00+08:00", "times_used": 3,
+                "last_used_at": recent.isoformat(), "times_used": 3,
                 "description": "Brand design tool", "type": "skill",
             },
             "ui-styling": {
@@ -30,7 +33,7 @@ class AnalyzeUsagePatternsTests(unittest.TestCase):
             },
             "all-used": {
                 "name": "all-used", "domain": "Dev Tools",
-                "last_used_at": "2026-05-20T00:00:00+08:00", "times_used": 10,
+                "last_used_at": very_recent.isoformat(), "times_used": 10,
                 "description": "Everything used here", "type": "tool",
             },
         }

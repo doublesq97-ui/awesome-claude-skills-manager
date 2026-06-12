@@ -1,11 +1,11 @@
 ---
 name: awesome-catalogs
-description: Universal GitHub resource manager — paste a link, auto-classify into Skill/Tool/Script/Plugin/Software, one-click install, maintain searchable catalogs. Also imports GitHub Stars and organizes them by domain tags.
+description: Universal GitHub resource and local agent-skill manager. Use when the user wants to classify/install GitHub repos, maintain catalogs, evaluate overlap, track usage, clean unused tools, or audit skills across Claude Code, Codex, Hermes, Marvis, and WorkBuddy.
 ---
 
 # awesome-catalogs
 
-When the user gives a GitHub link, wants to manage their local tools/skills, or asks about their GitHub Stars, use this skill.
+When the user gives a GitHub link, wants to manage local tools/skills, asks about GitHub Stars, or wants to audit/deduplicate agent skills across Claude Code, Codex, Hermes, Marvis, and WorkBuddy, use this skill.
 
 ## How to Use
 
@@ -24,6 +24,8 @@ awesome index                  # scan installed items, backfill descriptions/key
 awesome overlap [url]          # detect functional overlap (with URL: compare; without: find pairs)
 awesome recommend [--days N] [--domain X]  # smart recommendations from usage patterns
 awesome anti-recommend <url>   # evaluate + detailed alternatives when rejected
+awesome audit-skills           # audit local Claude/Codex/Hermes/Marvis/WorkBuddy skills
+awesome audit-skills --no-write  # preview audit without writing reports
 ```
 
 ## Core Capabilities
@@ -37,7 +39,8 @@ awesome anti-recommend <url>   # evaluate + detailed alternatives when rejected
 7. **Pre-install evaluation** — 7-dimension repo evaluation with recommendation tiers + anti-recommendation
 8. **Overlap detection** — 4-layer weighted comparison (keyword, domain, format, scenario)
 9. **Smart recommendation** — Cross-reference usage patterns with catalog to surface unused tools in active domains
-10. **Natural language** — User can operate in plain language: drop a link, ask "what skills do I have?", etc.
+10. **Multi-agent skill audit** — Scan Claude/Codex/Hermes/Marvis/WorkBuddy skill roots and suggest keep / port-to-codex / merge / review / archive
+11. **Natural language** — User can operate in plain language: drop a link, ask "what skills do I have?", etc.
 
 ## Classification Engine
 
@@ -47,7 +50,7 @@ See [references/classifier.md](references/classifier.md) for detailed detection 
 
 | Category | Directory | Detection |
 |------|------|------|
-| 🧩 Skill | `~/.claude/skills/` | Contains `SKILL.md`, designed for Claude |
+| 🧩 Skill | `~/.claude/skills/` by default; Codex entry can live in `~/.codex/skills/` | Contains `SKILL.md` |
 | 🔧 Tool | `~/.claude/tools/` | Has CLI entry: `bin/`, `main.go`, `cli.py` |
 | 📜 Script | `~/.claude/scripts/` | Single-file, `.sh`/`.py`/`.js` |
 | 🔌 Plugin | `~/.claude/plugins/` | Claude Code plugin format, MCP server |
@@ -67,6 +70,30 @@ Maintain catalogs under `~/.claude/awesome-catalogs/`:
 ├── SOFTWARE_CATALOG.md  # Software only
 └── activity.json        # Usage tracking data
 ```
+
+## Multi-Agent Skill Audit
+
+Use:
+
+```bash
+awesome audit-skills
+```
+
+It scans:
+
+- `~/.codex/skills`
+- `~/.claude/skills`
+- `~/.hermes/skills`
+- `~/.workbuddy/skills`
+- `~/Library/Application Support/com.tencent.mac.marvis`
+
+Outputs:
+
+- `~/.claude/awesome-catalogs/SKILL_AUDIT.md`
+- `~/.claude/awesome-catalogs/SKILL_AUDIT_ZH.md`
+- `~/.claude/awesome-catalogs/skill_audit.json`
+
+Do not delete or move skills solely because the audit suggests `archive`. Treat the audit as a decision report first; perform destructive cleanup only after user approval.
 
 ## Activity Tracking (Phase 0)
 
